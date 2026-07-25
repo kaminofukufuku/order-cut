@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>色画用紙 カット見積依頼アプリ</title>
+<!-- PDF化のための必要最小限のツール（インストール不要・オンライン環境で自動動作） -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+    body {
+        font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+        background: #f0f2f5;
+        margin: 0;
+        padding: 20px;
+        color: #333;
+    }
+    h1 {
+        text-align: center;
+        font-size: 24px;
+        margin-bottom: 20px;
+    }
+    .container {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        max-width: 1000px;
+        margin: 0 auto;
+    }
+    .card {
+        background: #fff;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        flex: 1;
+        min-width: 320px;
+    }
+    .form-group {
+        margin-bottom: 15px;
+    }
+    label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: bold;
+        font-size: 14px;
+    }
+    input[type="text"], input[type="number"], select {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        box-sizing: border-box;
+        font-size: 14px;
+    }
+    .radio-group {
+        margin-bottom: 15px;
+        display: flex;
+        gap: 15px;
+        font-size: 14px;
+    }
+    .hidden {
+        display: none !important;
+    }
+    .btn-block {
+        width: 100%;
+        background: #007BFF;
+        color: white;
+        border: none;
+        padding: 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 16px;
+        font-weight: bold;
+        transition: background 0.3s;
+    }
+    .btn-block:hover {
+        background: #0056b3;
+    }
+    .action-btns {
+        display: flex;
+        gap: 10px;
+        margin-top: 20px;
+    }
+    .btn-export {
+        flex: 1;
+        background: #28a745;
+        color: white;
+        border: none;
+        padding: 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: bold;
+    }
+    .btn-export:hover {
+        background: #218838;
+    }
+    .btn-export-draw {
+        background: #17a2b8;
+    }
+    .btn-export-draw:hover {
+        background: #138496;
+    }
+    #previewSvgContainer {
+        width: 100%;
+        height: 350px;
+        border: 1px dashed #aaa;
+        background: #fafafa;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        border-radius: 4px;
+    }
+    /* 見積依頼書エリアのスタイル */
+    #orderDocument {
+        background: #fff;
+        padding: 20px;
+        border-radius: 8px;
+        margin-top: 30px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 15px;
+    }
+    th, td {
+        border: 1px solid #ddd;
+        padding: 10px;
+        text-align: center;
+        font-size: 14px;
+    }
+    th {
+        background: #f8f9fa;
+    }
+    .color-box {
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        border: 1px solid #ccc;
+        vertical-align: middle;
+        margin-right: 5px;
+    }
+
+    /* 印刷（PDF出力）専用のCSS設定 */
+    @media print {
+        body { margin: 0; padding: 0; background: #fff !important; }
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+
+        /* 発注書リスト出力モード */
+        body.print-mode-list #main-ui > h1,
+        body.print-mode-list #main-ui > .container:nth-of-type(1),
+        body.print-mode-list .action-btns {
+            display: none !important;
+        }
+        body.print-mode-list #orderDocument {
+            box-shadow: none !important; margin: 0 !important; padding: 0 !important;
+        }
+
+        /* 図面出力モード */
+        body.print-mode-draw #main-ui {
+            display: none !important;
+        }
+        body.print-mode-draw #printDrawArea {
+            display: flex !important;
+        }
+    }
+</style>
+</head>
+<body>
+
+<div id="main-ui">
+    <h1>色画用紙 カット見積依頼アプリ</h1>
+
+    <div class="container">
+        <!-- 入力フォーム -->
+        <div class="card">
+            <h3>1. 仕様を入力</h3>
+            
+            <div class="form-group">
+                <label>お名前</label>
+                <input type="text" id="customerName" placeholder="例：山田 太郎">
+            </div>
+
+            <!-- 形状の選択 -->
+            <div class="form-group">
+                <label>形状</label>
+                <select id="shapeSelect">
+                    <option value="triangle">三角形</option>
+                    <option value="rectangle">長方形</option>
+                    <option value="polygon">正多角形</option>
+                    <option value="polygon_flap">正多角形（のりしろつき）</option>
+                    <option value="ellipse">楕円形</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>色画用紙の色 (16色)</label>
+                <select id="colorSelect">
+                    <!-- JavaScriptで生成 -->
+                </select>
+            </div>
+
+            <!-- 三角形用入力 -->
+            <div id="triangleGroup" class="shape-group">
+                <div class="form-group">
+                    <label>辺1 × 辺2 × 辺3 (mm) <span style="font-weight:normal; font-size:12px;">※10mm〜320mm</span></label>
+                    <div style="display:flex; gap:10px;">
+                        <input type="number" id="tri_side1" placeholder="辺1" value="100" min="10" max="320">
+                        <span style="line-height:40px;">×</span>
+                        <input type="number" id="tri_side2" placeholder="辺2" value="100" min="10" max="320">
+                        <span style="line-height:40px;">×</span>
+                        <input type="number" id="tri_side3" placeholder="辺3" value="100" min="10" max="320">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 長方形用入力 -->
+            <div id="rectangleGroup" class="shape-group hidden">
+                <div class="form-group">
+                    <label>タテ × ヨコ (mm) <span style="font-weight:normal; font-size:12px;">※10mm〜320mm</span></label>
+                    <div style="display:flex; gap:10px;">
+                        <input type="number" id="rect_height" placeholder="タテ (例: 100)" value="100" min="10" max="320">
+                        <span style="line-height:40px;">×</span>
+                        <input type="number" id="rect_width" placeholder="ヨコ (例: 100)" value="100" min="10" max="320">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 正多角形（通常・のりしろ共通）用入力 -->
+            <div id="polygonGroup" class="shape-group hidden">
+                <div class="form-group">
+                    <label>角数（形状）</label>
+                    <select id="poly_sides">
+                        <option value="3">正三角形</option>
+                        <option value="4">正方形</option>
+                        <option value="5">正五角形</option>
+                        <option value="6" selected>正六角形</option>
+                        <option value="7">正七角形</option>
+                        <option value="8">正八角形</option>
+                        <option value="9">正九角形</option>
+                        <option value="10">正十角形</option>
+                        <option value="11">正十一角形</option>
+                        <option value="12">正十二角形</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>寸法の指定方法</label>
+                    <div class="radio-group">
+                        <label><input type="radio" name="poly_sizeType" value="side" checked> 1辺の長さ</label>
+                        <label><input type="radio" name="poly_sizeType" value="box"> タテ × ヨコ (枠に収まる最大)</label>
+                    </div>
+                </div>
+                <div id="poly_sideInputGroup" class="form-group">
+                    <label>1辺の長さ (mm) <span style="font-weight:normal; font-size:12px;">※5mm〜200mm</span></label>
+                    <input type="number" id="poly_sideLength" value="50" min="0">
+                </div>
+                <div id="poly_boxInputGroup" class="form-group hidden">
+                    <label>タテ × ヨコ (mm) <span style="font-weight:normal; font-size:12px;">※10mm〜320mm</span></label>
+                    <div style="display:flex; gap:10px;">
+                        <input type="number" id="poly_height" placeholder="タテ (例: 100)" value="100" min="0">
+                        <span style="line-height:40px;">×</span>
+                        <input type="number" id="poly_width" placeholder="ヨコ (例: 100)" value="100" min="0">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 楕円形用入力 -->
+            <div id="ellipseGroup" class="shape-group hidden">
+                <div class="form-group">
+                    <label>タテ × ヨコ (mm) <span style="font-weight:normal; font-size:12px;">※10mm〜320mm</span></label>
+                    <div style="display:flex; gap:10px;">
+                        <input type="number" id="elli_height" placeholder="タテ (例: 100)" value="100" min="10" max="320">
+                        <span style="line-height:40px;">×</span>
+                        <input type="number" id="elli_width" placeholder="ヨコ (例: 100)" value="100" min="10" max="320">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 角丸 (楕円・のりしろ多角形以外で表示) -->
+            <div class="form-group" id="roundedContainer">
+                <label>角丸の有無</label>
+                <div class="radio-group">
+                    <label><input type="radio" name="rounded" value="none" checked> なし</label>
+                    <label><input type="radio" name="rounded" value="yes"> あり</label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>枚数</label>
+                <input type="number" id="quantity" value="0" min="0">
+            </div>
+
+            <button class="btn-block" onclick="addItem()">見積依頼リストに追加</button>
+        </div>
+
+        <!-- プレビュー -->
+        <div class="card">
+            <h3>2. プレビュー</h3>
+            <div id="previewSvgContainer">
+                <svg id="previewSvg" width="100%" height="100%">
+                    <polygon id="previewPolygon" fill="#ccc" />
+                    <!-- 折筋用の内線（のりしろ多角形で使用） -->
+                    <polygon id="previewPolygonInner" fill="none" stroke="#E4007F" stroke-width="2" style="display: none;" />
+                    <ellipse id="previewEllipse" fill="#ccc" style="display: none;" />
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <!-- 見積依頼書リスト -->
+    <div class="container" style="display: block;">
+        <div id="orderDocument">
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 10px;">
+                <div style="font-size: 18px; font-weight: bold;"><span id="displayCustomerName"></span></div>
+                <div id="displayCurrentDate" style="font-size: 14px; color: #555;"></div>
+            </div>
+            
+            <h2>見積依頼書</h2>
+            <table id="orderTable">
+                <thead>
+                    <tr>
+                        <th>No.</th>
+                        <th>形状</th>
+                        <th>色</th>
+                        <th>寸法</th>
+                        <th>枚数</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="orderListBody">
+                    <tr><td colspan="6" style="color:#777;">リストに追加された項目がここに表示されます</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="action-btns">
+            <button class="btn-export" onclick="exportOrderPDF()">見積依頼書をPDF出力</button>
+            <button class="btn-export btn-export-draw" onclick="exportDrawingPDF()">図面をPDF出力</button>
+        </div>
+    </div>
+</div>
+
+<!-- 図面プリント専用エリア（上下左右 5mm の隙間を設定） -->
+<div id="printDrawArea" style="display: none; flex-direction: column; padding: 5mm; box-sizing: border-box; background: #fff;">
+    <div style="display: flex; justify-content: space-between; align-items: center; height: 10mm; margin-bottom: 5mm; width: 100%;">
+        <div style="font-size: 18px; font-weight: bold;"><span id="drawCustomerName"></span></div>
+        <div id="drawCurrentDate" style="font-size: 14px; color: #555;"></div>
+    </div>
+    <div id="drawSvgContainer" style="display: flex; flex-direction: row; align-items: flex-start; gap: 5mm;"></div>
+</div>
+
+<script>
+// 指定された16色の定義
+const colors = [
+    { name: 'くろ', en: 'Black', hex: '#000000' },
+    { name: 'くらいはいいろ', en: 'Dark Gray', hex: '#555555' },
+    { name: 'はいいろ', en: 'Gray', hex: '#808080' },
+    { name: 'こいこげちゃ', en: 'Dark Brown', hex: '#4A2511' },
+    { name: 'あか', en: 'Red', hex: '#E60012' },
+    { name: 'しゅいろ', en: 'Vermilion', hex: '#EA5506' },
+    { name: 'こいもも', en: 'Dark Peach', hex: '#E4007F' },
+    { name: 'サーモン', en: 'Salmon', hex: '#FF9E8C' },
+    { name: 'あかむらさき', en: 'Red Purple', hex: '#A50055' },
+    { name: 'むらさき', en: 'Purple', hex: '#800080' },
+    { name: 'あお', en: 'Blue', hex: '#0054A6' },
+    { name: 'みずいろ', en: 'Light Blue', hex: '#00A0E9' },
+    { name: 'レモン', en: 'Lemon', hex: '#FFF100' },
+    { name: 'エメラルド', en: 'Emerald', hex: '#00A968' },
+    { name: 'オリーブ', en: 'Olive', hex: '#6B6F2D' },
+    { name: 'うすみずいろ', en: 'Pale Light Blue', hex: '#A0D8EF' }
+];
+
+let orderItems = [];
+
+// 現在の日付と曜日を取得する関数
+function getCurrentDateString() {
+    const d = new Date();
+    const days = ['日', '月', '火', '水', '木', '金', '土'];
+    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日(${days[d.getDay()]})`;
+}
+
+// 初期化処理
+window.onload = () => {
+    document.getElementById('displayCurrentDate').textContent = getCurrentDateString();
+    document.getElementById('displayCustomerName').textContent = ' 様';
+    document.getElementById('customerName').addEventListener('input', (e) => {
+        let name = e.target.value.trim();
+        document.getElementById('displayCustomerName').textContent = name ? (name + ' 様') : ' 様';
+    });
+
+    const colorSelect = document.getElementById('colorSelect');
+    colors.forEach((c, index) => {
+        const option = document.createElement('option');
+        option.value = index;
+        option.textContent = c.name;
+        colorSelect.appendChild(option);
+    });
+
+    // 形状選択の切り替えイベント
+    document.getElementById('shapeSelect').addEventListener('change', (e) => {
+        const shape = e.target.value;
+        document.querySelectorAll('.shape-group').forEach(el => el.classList.add('hidden'));
+        
+        if (shape === 'triangle') document.getElementById('triangleGroup').classList.remove('hidden');
+        else if (shape === 'rectangle') document.getElementById('rectangleGroup').classList.remove('hidden');
+        else if (shape === 'polygon' || shape === 'polygon_flap') document.getElementById('polygonGroup').classList.remove('hidden');
+        else if (shape === 'ellipse') document.getElementById('ellipseGroup').classList.remove('hidden');
+
+        if (shape === 'ellipse' || shape === 'polygon_flap') {
+            document.getElementById('roundedContainer').classList.add('hidden');
+        } else {
+            document.getElementById('roundedContainer').classList.remove('hidden');
+        }
+        updatePreview();
+    });
+
+    // 正多角形のサイズ指定方法切り替え
+    document.querySelectorAll('input[name="poly_sizeType"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+            if (e.target.value === 'side') {
+                document.getElementById('poly_sideInputGroup').classList.remove('hidden');
+                document.getElementById('poly_boxInputGroup').classList.add('hidden');
+            } else {
+                document.getElementById('poly_sideInputGroup').classList.add('hidden');
+                document.getElementById('poly_boxInputGroup').classList.remove('hidden');
+            }
+            updatePreview();
+        });
+    });
+
+    document.querySelectorAll('input, select').forEach(el => {
+        if (el.id !== 'customerName' && el.id !== 'shapeSelect' && el.name !== 'poly_sizeType') {
+            el.addEventListener('input', updatePreview);
+            el.addEventListener('change', updatePreview);
+        }
+    });
+
+    updatePreview();
+};
+
+// ================= 各種計算関数 =================
+
+// 共通 糊代計算関数（正多角形のりしろつき用）
+function getFlapPath(vertices, flapWidth = 5) {
+    let path = [];
+    let len = vertices.length;
+    for (let i = 0; i < len; i++) {
+        let p1 = vertices[i];
+        let p2 = vertices[(i + 1) % len];
+
+        let dx = p2.x - p1.x;
+        let dy = p2.y - p1.y;
+        let dist = Math.sqrt(dx * dx + dy * dy);
+
+        let tx = 0, ty = 0, nx = 0, ny = 0;
+        if (dist > 0.0001) {
+            tx = dx / dist;
+            ty = dy / dist;
+            // SVG座標系で進行方向左側を外向き法線とする
+            nx = ty;
+            ny = -tx;
+        }
+
+        // 糊代の端を干渉しないように台形にする（約30度の角度）
+        let inset = flapWidth * 0.577; 
+        if (inset > dist * 0.3) {
+            inset = dist * 0.3; // 辺が短い場合は最大でも30%までにする
+        }
+
+        let w1 = {
+            x: p1.x + nx * flapWidth + tx * inset,
+            y: p1.y + ny * flapWidth + ty * inset
+        };
+        let w2 = {
+            x: p2.x + nx * flapWidth - tx * inset,
+            y: p2.y + ny * flapWidth - ty * inset
+        };
+
+        path.push(p1);
+        path.push(w1);
+        path.push(w2);
+    }
+    return path;
+}
+
+// 1. 三角形
+function getTriangleDimensions(s1, s2, s3) {
+    if (s1 + s2 <= s3 || s1 + s3 <= s2 || s2 + s3 <= s1) return null;
+    let x = (s1 * s1 + s3 * s3 - s2 * s2) / (2 * s1);
+    let y = Math.sqrt(Math.max(0, s3 * s3 - x * x));
+    let vertices = [{ x: 0, y: y }, { x: s1, y: y }, { x: x, y: 0 }];
+    let minX = Math.min(...vertices.map(v => v.x));
+    let maxX = Math.max(...vertices.map(v => v.x));
+    let minY = Math.min(...vertices.map(v => v.y));
+    let maxY = Math.max(...vertices.map(v => v.y));
+    let normalizedVertices = vertices.map(v => ({ x: v.x - minX, y: v.y - minY }));
+    return { vertices: normalizedVertices, actualW: maxX - minX, actualH: maxY - minY, s1, s2, s3 };
+}
+
+// 2. 長方形
+function getRectangleDimensions(width, height) {
+    let vertices = [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: height }, { x: 0, y: height }];
+    return { vertices: vertices, actualW: width, actualH: height };
+}
+
+// 3. 正多角形
+function getShapeDimensions(sides, sizeType, sideLength, width, height, isFlap = false) {
+    let baseVertices = [];
+    let offset = -Math.PI / 2;
+    if (sides === 4) offset = -Math.PI / 4;
+
+    for (let i = 0; i < sides; i++) {
+        let theta = offset + (2 * Math.PI * i) / sides;
+        baseVertices.push({ x: Math.cos(theta), y: Math.sin(theta) });
+    }
+    
+    let minX = Math.min(...baseVertices.map(v => v.x));
+    let maxX = Math.max(...baseVertices.map(v => v.x));
+    let minY = Math.min(...baseVertices.map(v => v.y));
+    let maxY = Math.max(...baseVertices.map(v => v.y));
+    
+    let baseW = maxX - minX;
+    let baseH = maxY - minY;
+    let baseSide = 2 * Math.sin(Math.PI / sides);
+
+    let R = 0;
+    if (sizeType === 'side' && sideLength > 0) {
+        R = sideLength / baseSide;
+    } else if (sizeType === 'box' && width > 0 && height > 0) {
+        if (isFlap) {
+            // のりしろを含む外側のサイズが指定サイズに収まるように二分探索で内側サイズを逆算
+            let low = 0;
+            let high = Math.max(width, height) * 2;
+            for (let iter = 0; iter < 40; iter++) {
+                let mid = (low + high) / 2;
+                let testVertices = baseVertices.map(v => ({ x: v.x * mid, y: v.y * mid }));
+                let flapVertices = getFlapPath(testVertices, 5); // 常に5mmののりしろ
+                let fMinX = Math.min(...flapVertices.map(v => v.x));
+                let fMaxX = Math.max(...flapVertices.map(v => v.x));
+                let fMinY = Math.min(...flapVertices.map(v => v.y));
+                let fMaxY = Math.max(...flapVertices.map(v => v.y));
+                let fW = fMaxX - fMinX;
+                let fH = fMaxY - fMinY;
+
+                if (fW > width || fH > height) {
+                    high = mid; // 大きすぎる
+                } else {
+                    low = mid; // 小さすぎる
+                }
+            }
+            R = low;
+        } else {
+            R = Math.min(width / baseW, height / baseH);
+        }
+    } else {
+        R = 50 / baseSide; 
+    }
+
+    return {
+        vertices: baseVertices.map(v => ({ x: (v.x - minX) * R, y: (v.y - minY) * R })),
+        actualSide: baseSide * R,
+        actualW: baseW * R,
+        actualH: baseH * R
+    };
+}
+
+// 共通 角丸計算関数
+function getRoundedPolyline(vertices, radius) {
+    let newVertices = [];
+    let len = vertices.length;
+    for (let i = 0; i < len; i++) {
+        let p1 = vertices[(i - 1 + len) % len];
+        let p2 = vertices[i];
+        let p3 = vertices[(i + 1) % len];
+
+        let dx1 = p1.x - p2.x, dy1 = p1.y - p2.y;
+        let dist1 = Math.sqrt(dx1 * dx1 + dy1 * dy1);
+        let dx2 = p3.x - p2.x, dy2 = p3.y - p2.y;
+        let dist2 = Math.sqrt(dx2 * dx2 + dy2 * dy2);
+        
+        let D = Math.min(radius, dist1 / 2, dist2 / 2);
+
+        let startX = p2.x + (dx1 / dist1) * D;
+        let startY = p2.y + (dy1 / dist1) * D;
+        let endX = p2.x + (dx2 / dist2) * D;
+        let endY = p2.y + (dy2 / dist2) * D;
+
+        let segments = 10;
+        for (let j = 0; j <= segments; j++) {
+            let t = j / segments;
+            let cx = Math.pow(1 - t, 2) * startX + 2 * (1 - t) * t * p2.x + Math.pow(t, 2) * endX;
+            let cy = Math.pow(1 - t, 2) * startY + 2 * (1 - t) * t * p2.y + Math.pow(t, 2) * endY;
+            newVertices.push({ x: cx, y: cy });
+        }
+    }
+    return newVertices;
+}
+
+// ================= プレビューと追加 =================
+
+function updatePreview() {
+    const shape = document.getElementById('shapeSelect').value;
+    const colorIndex = document.getElementById('colorSelect').value;
+    const colorHex = colors[colorIndex].hex;
+    const isRounded = document.querySelector('input[name="rounded"]:checked').value === 'yes';
+
+    const svg = document.getElementById('previewSvg');
+    const polygon = document.getElementById('previewPolygon');
+    const polygonInner = document.getElementById('previewPolygonInner');
+    const ellipse = document.getElementById('previewEllipse');
+    
+    polygon.style.display = 'none';
+    polygonInner.style.display = 'none';
+    ellipse.style.display = 'none';
+
+    let drawVertices = [];
+    let innerVertices = [];
+    let w = 1, h = 1;
+    let minX = 0, minY = 0;
+
+    if (shape === 'triangle') {
+        const s1 = Math.max(0, parseFloat(document.getElementById('tri_side1').value) || 0);
+        const s2 = Math.max(0, parseFloat(document.getElementById('tri_side2').value) || 0);
+        const s3 = Math.max(0, parseFloat(document.getElementById('tri_side3').value) || 0);
+        let dim = getTriangleDimensions(s1, s2, s3);
+        if (!dim) {
+            polygon.setAttribute('points', '');
+            return;
+        }
+        drawVertices = dim.vertices;
+        if (isRounded) {
+            let radius = Math.min(s1, s2, s3) * 0.05;
+            drawVertices = getRoundedPolyline(dim.vertices, radius);
+        }
+    } else if (shape === 'rectangle') {
+        const width = Math.max(0, parseFloat(document.getElementById('rect_width').value) || 0);
+        const height = Math.max(0, parseFloat(document.getElementById('rect_height').value) || 0);
+        let dim = getRectangleDimensions(width, height);
+        drawVertices = dim.vertices;
+        if (isRounded) {
+            let radius = Math.min(dim.actualW, dim.actualH) * 0.05;
+            drawVertices = getRoundedPolyline(dim.vertices, radius);
+        }
+    } else if (shape === 'polygon' || shape === 'polygon_flap') {
+        const sides = parseInt(document.getElementById('poly_sides').value);
+        const sizeType = document.querySelector('input[name="poly_sizeType"]:checked').value;
+        const sideLength = Math.max(0, parseFloat(document.getElementById('poly_sideLength').value) || 0);
+        const width = Math.max(0, parseFloat(document.getElementById('poly_width').value) || 0);
+        const height = Math.max(0, parseFloat(document.getElementById('poly_height').value) || 0);
+        const isFlap = (shape === 'polygon_flap');
+        
+        let dim = getShapeDimensions(sides, sizeType, sideLength, width, height, isFlap);
+        if (isFlap) {
+            innerVertices = dim.vertices;
+            drawVertices = getFlapPath(innerVertices, 5); // 外側のカットライン（糊代 常に5mm）
+        } else {
+            drawVertices = dim.vertices;
+            if (isRounded) {
+                drawVertices = getRoundedPolyline(dim.vertices, dim.actualSide * 0.05);
+            }
+        }
+    }
+
+    if (shape !== 'ellipse' && drawVertices.length > 0) {
+        polygon.style.display = 'block';
+        if (shape === 'polygon_flap') {
+            polygonInner.style.display = 'block';
+        }
+
+        minX = Math.min(...drawVertices.map(v => v.x));
+        let maxX = Math.max(...drawVertices.map(v => v.x));
+        minY = Math.min(...drawVertices.map(v => v.y));
+        let maxY = Math.max(...drawVertices.map(v => v.y));
+        w = maxX - minX;
+        h = maxY - minY;
+        if(w === 0) w = 1; 
+        if(h === 0) h = 1;
+
+        if (shape === 'polygon_flap') {
+            let viewSize = 340;
+            let cx = minX + w / 2;
+            let cy = minY + h / 2;
+            svg.setAttribute('viewBox', `${cx - viewSize/2} ${cy - viewSize/2} ${viewSize} ${viewSize}`);
+        } else {
+            let pad = Math.max(w, h) * 0.1; 
+            svg.setAttribute('viewBox', `${minX - pad} ${minY - pad} ${w + pad * 2} ${h + pad * 2}`);
+        }
+
+        polygon.setAttribute('points', drawVertices.map(v => `${v.x},${v.y}`).join(' '));
+        polygon.setAttribute('fill', colorHex);
+        
+        // カットライン（輪郭）は色に関わらず常に黒
+        polygon.setAttribute('stroke', '#000000');
+        polygon.setAttribute('stroke-width', (w+h)*0.003);
+
+        if (shape === 'polygon_flap') {
+            // 内側の折筋（M100マゼンタ）
+            polygonInner.setAttribute('points', innerVertices.map(v => `${v.x},${v.y}`).join(' '));
+            polygonInner.setAttribute('stroke', '#E4007F'); // マゼンタ
+            polygonInner.setAttribute('stroke-width', Math.max(1, (w+h)*0.003));
+        }
+
+    } else if (shape === 'ellipse') {
+        ellipse.style.display = 'block';
+        w = Math.max(0, parseFloat(document.getElementById('elli_width').value) || 0);
+        h = Math.max(0, parseFloat(document.getElementById('elli_height').value) || 0);
+        if(w === 0) w = 1; 
+        if(h === 0) h = 1;
+
+        let pad = Math.max(w, h) * 0.1; 
+        svg.setAttribute('viewBox', `${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}`);
+        ellipse.setAttribute('cx', w / 2);
+        ellipse.setAttribute('cy', h / 2);
+        ellipse.setAttribute('rx', w / 2);
+        ellipse.setAttribute('ry', h / 2);
+        
+        ellipse.setAttribute('fill', colorHex);
+        // カットライン（輪郭）は色に関わらず常に黒
+        ellipse.setAttribute('stroke', '#000000');
+        ellipse.setAttribute('stroke-width', (w+h)*0.003);
+    }
+}
+
+function addItem() {
+    const shape = document.getElementById('shapeSelect').value;
+    const qty = parseInt(document.getElementById('quantity').value);
+    const colorObj = colors[document.getElementById('colorSelect').value];
+    const isRounded = document.querySelector('input[name="rounded"]:checked').value === 'yes';
+
+    if (isNaN(qty) || qty < 1) {
+        alert("枚数を入力してください。"); return;
+    }
+
+    let totalQty = orderItems.reduce((sum, item) => sum + item.qty, 0) + qty;
+    if (orderItems.length >= 10 || totalQty > 100) {
+        alert("10種類、総枚数が100枚を超える場合はお問合せフォームよりご連絡ください。");
+        return;
+    }
+
+    let newItem = { color: colorObj, qty: qty, isEllipse: false, isPolygonFlap: false };
+
+    if (shape === 'triangle') {
+        const s1 = Math.max(0, parseFloat(document.getElementById('tri_side1').value) || 0);
+        const s2 = Math.max(0, parseFloat(document.getElementById('tri_side2').value) || 0);
+        const s3 = Math.max(0, parseFloat(document.getElementById('tri_side3').value) || 0);
+        const dim = getTriangleDimensions(s1, s2, s3);
+        if (!dim) {
+            alert(`【注意】入力された3辺の長さ（辺1: ${s1}mm, 辺2: ${s2}mm, 辺3: ${s3}mm）では三角形を作ることができません。`); return;
+        }
+        const roundS1 = Math.round(s1 * 10) / 10;
+        const roundS2 = Math.round(s2 * 10) / 10;
+        const roundS3 = Math.round(s3 * 10) / 10;
+
+        if (roundS1 < 10 || roundS1 > 320 || roundS2 < 10 || roundS2 > 320 || roundS3 < 10 || roundS3 > 320) {
+            alert(`【注意】寸法が範囲外です（辺1: ${roundS1}mm, 辺2: ${roundS2}mm, 辺3: ${roundS3}mm）。\n※各辺とも10mm〜320mmの範囲で指定してください。`); return;
+        }
+        
+        let drawVertices = dim.vertices;
+        if (isRounded) {
+            let radius = Math.min(s1, s2, s3) * 0.05;
+            drawVertices = getRoundedPolyline(dim.vertices, radius);
+        }
+        newItem.shapeName = "三角形" + (isRounded ? " (角丸)" : "");
+        newItem.sizeText = `辺1:${roundS1} × 辺2:${roundS2} × 辺3:${roundS3}mm`;
+        newItem.actualW = dim.actualW;
+        newItem.actualH = dim.actualH;
+        newItem.vertices = drawVertices;
+
+    } else if (shape === 'rectangle') {
+        const w = Math.max(0, parseFloat(document.getElementById('rect_width').value) || 0);
+        const h = Math.max(0, parseFloat(document.getElementById('rect_height').value) || 0);
+        const dim = getRectangleDimensions(w, h);
+        const roundW = Math.round(dim.actualW * 10) / 10;
+        const roundH = Math.round(dim.actualH * 10) / 10;
+
+        if (roundW < 10 || roundW > 320 || roundH < 10 || roundH > 320) {
+            alert(`【注意】寸法が範囲外です（タテ: ${roundH}mm, ヨコ: ${roundW}mm）。\n※10mm〜320mmの範囲で指定してください。`); return;
+        }
+        
+        let drawVertices = dim.vertices;
+        if (isRounded) {
+            let radius = Math.min(dim.actualW, dim.actualH) * 0.05;
+            drawVertices = getRoundedPolyline(dim.vertices, radius);
+        }
+        newItem.shapeName = "長方形" + (isRounded ? " (角丸)" : "");
+        newItem.sizeText = `タテ: ${roundH}mm × ヨコ: ${roundW}mm`;
+        newItem.actualW = dim.actualW;
+        newItem.actualH = dim.actualH;
+        newItem.vertices = drawVertices;
+
+    } else if (shape === 'polygon' || shape === 'polygon_flap') {
+        const sides = parseInt(document.getElementById('poly_sides').value);
+        const shapeNameRaw = document.getElementById('poly_sides').options[document.getElementById('poly_sides').selectedIndex].text;
+        const sizeType = document.querySelector('input[name="poly_sizeType"]:checked').value;
+        const sideLength = Math.max(0, parseFloat(document.getElementById('poly_sideLength').value) || 0);
+        const width = Math.max(0, parseFloat(document.getElementById('poly_width').value) || 0);
+        const height = Math.max(0, parseFloat(document.getElementById('poly_height').value) || 0);
+        const isFlap = (shape === 'polygon_flap');
+
+        const dim = getShapeDimensions(sides, sizeType, sideLength, width, height, isFlap);
+        const roundSide = Math.round(dim.actualSide * 10) / 10;
+
+        let innerVertices = dim.vertices;
+        let outerVertices = isFlap ? getFlapPath(innerVertices, 5) : [];
+
+        let finalW, finalH;
+        if (isFlap) {
+            let minX = Math.min(...outerVertices.map(v => v.x));
+            let maxX = Math.max(...outerVertices.map(v => v.x));
+            let minY = Math.min(...outerVertices.map(v => v.y));
+            let maxY = Math.max(...outerVertices.map(v => v.y));
+            finalW = maxX - minX;
+            finalH = maxY - minY;
+        } else {
+            finalW = dim.actualW;
+            finalH = dim.actualH;
+        }
+
+        const roundW = Math.round(finalW * 10) / 10;
+        const roundH = Math.round(finalH * 10) / 10;
+
+        // 全体（のりしろ含む）の寸法に対して10mm〜320mm制限をかける
+        if (roundW < 10 || roundW > 320 || roundH < 10 || roundH > 320) {
+            alert(`【注意】全体寸法が範囲外です（タテ: ${roundH}mm, ヨコ: ${roundW}mm）。\n※10mm〜320mmの枠内に収まるように指定してください。`); return;
+        }
+        if (sizeType === 'side' && (roundSide < 5 || roundSide > 200)) {
+            alert(`【注意】寸法が範囲外です（入力値：1辺: ${roundSide}mm）。\n※1辺は5mm〜200mmの範囲で指定してください。`); return;
+        }
+        if (sizeType !== 'side' && roundSide < 5) {
+            alert(`【注意】正多角形の寸法が小さすぎます（計算結果：1辺: ${roundSide}mm）。\n※1辺が5mm以上になるように指定してください。`); return;
+        }
+
+        if (isFlap) {
+            newItem.shapeName = shapeNameRaw + " (のりしろつき)";
+            newItem.sizeText = `1辺(折筋): <b>${roundSide}mm</b><br>タテ: ${roundH}mm × ヨコ: ${roundW}mm<br><span style="font-size:11px; color:#555;">※のりしろ込</span>`;
+            newItem.actualW = finalW;
+            newItem.actualH = finalH;
+            newItem.innerVertices = innerVertices;
+            newItem.outerVertices = outerVertices;
+            newItem.isPolygonFlap = true;
+        } else {
+            let drawVertices = dim.vertices;
+            if (isRounded) {
+                drawVertices = getRoundedPolyline(dim.vertices, dim.actualSide * 0.05);
+            }
+            newItem.shapeName = shapeNameRaw + (isRounded ? " (角丸)" : "");
+            newItem.sizeText = `1辺: <b>${roundSide}mm</b><br>タテ: ${roundH}mm × ヨコ: ${roundW}mm`;
+            newItem.actualW = finalW;
+            newItem.actualH = finalH;
+            newItem.vertices = drawVertices;
+        }
+
+    } else if (shape === 'ellipse') {
+        const width = Math.max(0, parseFloat(document.getElementById('elli_width').value) || 0);
+        const height = Math.max(0, parseFloat(document.getElementById('elli_height').value) || 0);
+        const roundW = Math.round(width * 10) / 10;
+        const roundH = Math.round(height * 10) / 10;
+        
+        if (roundW < 10 || roundW > 320 || roundH < 10 || roundH > 320) {
+            alert(`【注意】寸法が範囲外です（タテ: ${roundH}mm, ヨコ: ${roundW}mm）。\n※10mm〜320mmの範囲で指定してください。`); return;
+        }
+
+        newItem.shapeName = "楕円形";
+        newItem.sizeText = `タテ: ${roundH}mm × ヨコ: ${roundW}mm`;
+        newItem.actualW = roundW;
+        newItem.actualH = roundH;
+        newItem.isEllipse = true;
+    }
+
+    orderItems.push(newItem);
+    renderTable();
+}
+
+function removeItem(index) {
+    orderItems.splice(index, 1);
+    renderTable();
+}
+
+function renderTable() {
+    const tbody = document.getElementById('orderListBody');
+    tbody.innerHTML = '';
+    if(orderItems.length === 0){
+        tbody.innerHTML = '<tr><td colspan="6" style="color:#777;">リストに追加された項目がここに表示されます</td></tr>';
+        return;
+    }
+    orderItems.forEach((item, index) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${index + 1}</td>
+            <td>${item.shapeName}</td>
+            <td><span class="color-box" style="background-color:${item.color.hex};"></span> ${item.color.name}</td>
+            <td>${item.sizeText}</td>
+            <td>${item.qty} 枚</td>
+            <td><button onclick="removeItem(${index})" style="background:#dc3545; color:#fff; border:none; padding:6px 12px; font-size:12px; border-radius:4px; cursor:pointer;">削除</button></td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+// -----------------------------------------------------
+// 確実にPDFダウンロードを行う処理
+// -----------------------------------------------------
+
+// 見積依頼書のPDF出力
+async function exportOrderPDF() {
+    if (orderItems.length === 0) {
+        alert("見積依頼リストが空です。"); return;
+    }
+    
+    let name = document.getElementById('customerName').value.trim() || '名称未設定';
+    let dateStr = getCurrentDateString();
+    let fileName = `${dateStr}・${name}様見積依頼書.pdf`;
+
+    const element = document.getElementById('orderDocument');
+    const originalShadow = element.style.boxShadow;
+    element.style.boxShadow = 'none';
+
+    try {
+        const canvas = await html2canvas(element, { scale: 2 });
+        const imgData = canvas.toDataURL('image/png');
+        
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('p', 'mm', 'a4');
+        
+        const pdfWidth = doc.internal.pageSize.getWidth() - 20; 
+        const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+        
+        doc.addImage(imgData, 'PNG', 10, 10, pdfWidth, pdfHeight);
+        doc.save(fileName); 
+    } catch (error) {
+        alert("PDFの生成に失敗しました。");
+        console.error(error);
+    } finally {
+        element.style.boxShadow = originalShadow;
+    }
+}
+
+// 図面のPDF出力 (実寸・1ページ・色付き・5mm間隔・Illustrator変換可能なネイティブベクター描画)
+async function exportDrawingPDF() {
+    if (orderItems.length === 0) {
+        alert("見積依頼リストが空です。"); return;
+    }
+    
+    let name = document.getElementById('customerName').value.trim() || '名称未設定';
+    let dateStr = getCurrentDateString();
+    let fileName = `${dateStr}・${name}様図面.pdf`;
+
+    // 1. 全体の用紙サイズを計算（左右5mmマージン＋各図形と5mmの隙間）
+    let totalW = 10; 
+    let maxH = 0;
+
+    orderItems.forEach(item => {
+        if (item.actualH > maxH) maxH = item.actualH;
+    });
+
+    if (orderItems.length > 0) {
+        totalW += orderItems.reduce((sum, item) => sum + item.actualW, 0);
+        totalW += (orderItems.length - 1) * 5; 
+    }
+    
+    // ヘッダーの高さ(15mm)と上下のマージン(10mm)を加算
+    let headerH = 15;
+    let totalH = maxH + headerH + 10; 
+
+    // イラストレーターで編集できるPDFを生成
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({
+        orientation: totalW > totalH ? 'l' : 'p',
+        unit: 'mm',
+        format: [totalW, totalH]
+    });
+
+    // 2. 文字化けを完全に防ぐため、名前と日付のヘッダーのみ画像化してPDFに貼付
+    const headerDiv = document.createElement('div');
+    headerDiv.style.position = 'fixed';
+    headerDiv.style.top = '-9999px';
+    headerDiv.style.left = '-9999px';
+    headerDiv.style.background = '#ffffff';
+    headerDiv.style.display = 'flex';
+    headerDiv.style.justifyContent = 'space-between';
+    headerDiv.style.alignItems = 'center';
+    headerDiv.style.width = `${totalW}mm`; 
+    headerDiv.style.height = `${headerH}mm`;
+    headerDiv.style.padding = '5mm 5mm 0 5mm';
+    headerDiv.style.boxSizing = 'border-box';
+    headerDiv.style.fontFamily = '"Helvetica Neue", Arial, sans-serif';
+    
+    const nameDiv = document.createElement('div');
+    nameDiv.style.fontSize = '24px';
+    nameDiv.style.fontWeight = 'bold';
+    nameDiv.textContent = `${name} 様`;
+    
+    const dateDiv = document.createElement('div');
+    dateDiv.style.fontSize = '16px';
+    dateDiv.style.color = '#555';
+    dateDiv.textContent = dateStr;
+
+    headerDiv.appendChild(nameDiv);
+    headerDiv.appendChild(dateDiv);
+    document.body.appendChild(headerDiv);
+
+    try {
+        const canvas = await html2canvas(headerDiv, { scale: 2 });
+        const imgData = canvas.toDataURL('image/png');
+        doc.addImage(imgData, 'PNG', 0, 0, totalW, headerH);
+    } catch (error) {
+        console.error("Header generation failed:", error);
+    } finally {
+        document.body.removeChild(headerDiv);
+    }
+
+    // 3. 各図形をIllustratorでパスとして認識される「ベクターデータ」で直接描画
+    let curX = 5; // 左から5mm
+    let curY = headerH + 5; // ヘッダーの下、5mm間隔を空けてスタート
+
+    orderItems.forEach(item => {
+        // 色の設定 (中身の塗りつぶし)
+        doc.setFillColor(item.color.hex);
+        
+        if (item.isEllipse) {
+            // 楕円の描画
+            doc.setDrawColor('#000000'); // 常に黒のカットライン
+            doc.setLineWidth(0.25);
+
+            let rx = item.actualW / 2;
+            let ry = item.actualH / 2;
+            let cx = curX + rx;
+            let cy = curY + ry;
+            doc.ellipse(cx, cy, rx, ry, 'FD');
+            
+        } else if (item.isPolygonFlap) {
+            // 正多角形（のりしろつき）の描画
+            let ptsOuter = item.outerVertices;
+            let ptsInner = item.innerVertices;
+            
+            let minX = Math.min(...ptsOuter.map(v => v.x));
+            let minY = Math.min(...ptsOuter.map(v => v.y));
+
+            // 外側のカットライン（糊代）
+            let startXOuter = curX + (ptsOuter[0].x - minX);
+            let startYOuter = curY + (ptsOuter[0].y - minY);
+            let pathLinesOuter = [];
+            for(let i = 1; i < ptsOuter.length; i++) {
+                pathLinesOuter.push([ ptsOuter[i].x - ptsOuter[i-1].x, ptsOuter[i].y - ptsOuter[i-1].y ]);
+            }
+
+            doc.setDrawColor('#000000'); // 常に黒のカットライン
+            doc.setLineWidth(0.25);
+            doc.lines(pathLinesOuter, startXOuter, startYOuter, [1, 1], 'FD', true);
+
+            // 内側の折筋
+            let startXInner = curX + (ptsInner[0].x - minX);
+            let startYInner = curY + (ptsInner[0].y - minY);
+            let pathLinesInner = [];
+            for(let i = 1; i < ptsInner.length; i++) {
+                pathLinesInner.push([ ptsInner[i].x - ptsInner[i-1].x, ptsInner[i].y - ptsInner[i-1].y ]);
+            }
+            
+            doc.setDrawColor('#E4007F'); // 折筋はM100(マゼンタ)
+            doc.setLineWidth(0.3); // 折筋の太さ
+            doc.lines(pathLinesInner, startXInner, startYInner, [1, 1], 'S', true);
+            
+        } else {
+            // 通常の多角形（三角形・長方形・正多角形）の描画
+            doc.setDrawColor('#000000'); // 常に黒のカットライン
+            doc.setLineWidth(0.25);
+
+            let pts = item.vertices;
+            let minX = Math.min(...pts.map(v => v.x));
+            let minY = Math.min(...pts.map(v => v.y));
+
+            // 図形を描く起点の計算
+            let startX = curX + (pts[0].x - minX);
+            let startY = curY + (pts[0].y - minY);
+
+            // 次のポイントへの相対座標の配列を生成
+            let pathLines = [];
+            for(let i = 1; i < pts.length; i++) {
+                pathLines.push([ pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y ]);
+            }
+            doc.lines(pathLines, startX, startY, [1, 1], 'FD', true);
+        }
+
+        // 次の図形の位置を現在の図形の幅 + 5mmの間隔ずらす
+        curX += item.actualW + 5;
+    });
+
+    doc.save(fileName); // 確実にダウンロードさせる
+}
+</script>
+</body>
+</html>
