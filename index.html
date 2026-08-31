@@ -228,13 +228,13 @@
             <!-- 三角形用入力 -->
             <div id="triangleGroup" class="shape-group">
                 <div class="form-group">
-                    <label>辺1 × 辺2 × 辺3 (mm) <span style="font-weight:normal; font-size:12px;">※10mm〜320mm</span></label>
+                    <label>辺1 × 辺2 × 辺3 (mm) <span style="font-weight:normal; font-size:12px;">※10mm×10mm〜360mm×510mm</span></label>
                     <div style="display:flex; gap:10px;">
-                        <input type="number" id="tri_side1" placeholder="辺1" value="100" min="10" max="320">
+                        <input type="number" id="tri_side1" placeholder="辺1" value="100" min="10" max="510">
                         <span style="line-height:40px;">×</span>
-                        <input type="number" id="tri_side2" placeholder="辺2" value="100" min="10" max="320">
+                        <input type="number" id="tri_side2" placeholder="辺2" value="100" min="10" max="510">
                         <span style="line-height:40px;">×</span>
-                        <input type="number" id="tri_side3" placeholder="辺3" value="100" min="10" max="320">
+                        <input type="number" id="tri_side3" placeholder="辺3" value="100" min="10" max="510">
                     </div>
                 </div>
             </div>
@@ -242,11 +242,11 @@
             <!-- 長方形用入力 -->
             <div id="rectangleGroup" class="shape-group hidden">
                 <div class="form-group">
-                    <label>タテ × ヨコ (mm) <span style="font-weight:normal; font-size:12px;">※10mm〜320mm</span></label>
+                    <label>タテ × ヨコ (mm) <span style="font-weight:normal; font-size:12px;">※10mm×10mm〜360mm×510mm</span></label>
                     <div style="display:flex; gap:10px;">
-                        <input type="number" id="rect_height" placeholder="タテ (例: 100)" value="100" min="10" max="320">
+                        <input type="number" id="rect_height" placeholder="タテ (例: 100)" value="100" min="10" max="510">
                         <span style="line-height:40px;">×</span>
-                        <input type="number" id="rect_width" placeholder="ヨコ (例: 100)" value="100" min="10" max="320">
+                        <input type="number" id="rect_width" placeholder="ヨコ (例: 100)" value="100" min="10" max="510">
                     </div>
                 </div>
             </div>
@@ -272,15 +272,15 @@
                     <label>寸法の指定方法</label>
                     <div class="radio-group">
                         <label><input type="radio" name="poly_sizeType" value="side" checked> 1辺の長さ</label>
-                        <label><input type="radio" name="poly_sizeType" value="box"> タテ × ヨコ (枠に収まる最大)</label>
+                        <label><input type="radio" name="poly_sizeType" value="box"> タテ × ヨコ</label>
                     </div>
                 </div>
                 <div id="poly_sideInputGroup" class="form-group">
-                    <label>1辺の長さ (mm) <span style="font-weight:normal; font-size:12px;">※5mm〜200mm</span></label>
+                    <label>1辺の長さ (mm)</label>
                     <input type="number" id="poly_sideLength" value="50" min="0">
                 </div>
                 <div id="poly_boxInputGroup" class="form-group hidden">
-                    <label>タテ × ヨコ (mm) <span style="font-weight:normal; font-size:12px;">※10mm〜320mm</span></label>
+                    <label>タテ × ヨコ (mm) <span style="font-weight:normal; font-size:12px;">※10mm×10mm〜360mm×510mm</span></label>
                     <div style="display:flex; gap:10px;">
                         <input type="number" id="poly_height" placeholder="タテ (例: 100)" value="100" min="0">
                         <span style="line-height:40px;">×</span>
@@ -292,11 +292,11 @@
             <!-- 楕円形用入力 -->
             <div id="ellipseGroup" class="shape-group hidden">
                 <div class="form-group">
-                    <label>タテ × ヨコ (mm) <span style="font-weight:normal; font-size:12px;">※10mm〜320mm</span></label>
+                    <label>タテ × ヨコ (mm) <span style="font-weight:normal; font-size:12px;">※10mm×10mm〜360mm×510mm</span></label>
                     <div style="display:flex; gap:10px;">
-                        <input type="number" id="elli_height" placeholder="タテ (例: 100)" value="100" min="10" max="320">
+                        <input type="number" id="elli_height" placeholder="タテ (例: 100)" value="100" min="10" max="510">
                         <span style="line-height:40px;">×</span>
-                        <input type="number" id="elli_width" placeholder="ヨコ (例: 100)" value="100" min="10" max="320">
+                        <input type="number" id="elli_width" placeholder="ヨコ (例: 100)" value="100" min="10" max="510">
                     </div>
                 </div>
             </div>
@@ -308,20 +308,20 @@
                     <div id="catGrid" class="cat-grid"></div>
                 </div>
                 <div class="form-group">
-                    <label>タテの長さ (mm) <span style="font-weight:normal; font-size:12px;">※10mm〜320mm</span></label>
-                    <input type="number" id="cat_height" value="100" min="10" max="320">
+                    <label>タテの長さ (mm) <span style="font-weight:normal; font-size:12px;">※10mm×10mm〜360mm×510mm</span></label>
+                    <input type="number" id="cat_height" value="100" min="10" max="510">
                 </div>
             </div>
 
             <!-- 星用入力 -->
             <div id="starGroup" class="shape-group hidden">
                 <div class="form-group">
-                    <label>外側の半径 (mm)</label>
-                    <input type="number" id="star_outerRadius" value="50" min="10" max="160">
+                    <label>外側の半径 (mm) <span style="font-weight:normal; font-size:12px;">※10mm×10mm〜360mm×510mm</span></label>
+                    <input type="number" id="star_outerRadius" value="50" min="10" max="255">
                 </div>
                 <div class="form-group">
-                    <label>内側の半径 (mm)</label>
-                    <input type="number" id="star_innerRadius" value="20" min="1" max="150">
+                    <label>内側の半径 (mm) <span style="font-weight:normal; font-size:12px;">※10mm×10mm〜360mm×510mm</span></label>
+                    <input type="number" id="star_innerRadius" value="20" min="1" max="255">
                 </div>
                 <div class="form-group">
                     <label>キラキラの数 (角の数)</label>
@@ -801,7 +801,7 @@ function updatePreview() {
         if(h === 0) h = 1;
 
         if (shape === 'polygon_flap') {
-            let viewSize = 340;
+            let viewSize = Math.max(w, h) * 1.2 || 340;
             let cx = minX + w / 2;
             let cy = minY + h / 2;
             svg.setAttribute('viewBox', `${cx - viewSize/2} ${cy - viewSize/2} ${viewSize} ${viewSize}`);
@@ -966,6 +966,20 @@ function addItem() {
         }
         newItem.vertices = drawVertices;
     }
+
+    // -------------------------------------------------------------
+    // 追加: 寸法が10mm×10mm〜360mm×510mmの範囲に収まるかチェック
+    // -------------------------------------------------------------
+    // 計算上の誤差を考慮し、微小なマージンを設けて判定します
+    if (newItem.actualW < 9.9 || newItem.actualH < 9.9) {
+        alert("仕上がり寸法が10㎜×10㎜に満たないため、一覧表に追加できません。");
+        return;
+    }
+    if (!((newItem.actualW <= 360.1 && newItem.actualH <= 510.1) || (newItem.actualW <= 510.1 && newItem.actualH <= 360.1))) {
+        alert("最大寸法（360㎜×510㎜）に収まらないため、一覧表に追加できません。");
+        return;
+    }
+    // -------------------------------------------------------------
 
     orderItems.push(newItem);
     renderTable();
