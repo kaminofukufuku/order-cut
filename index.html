@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>色画用紙カットラインアプリ</title>
+<title>カットラインアプリ</title>
 <!-- PDF化のためのツール -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -78,11 +78,13 @@
     }
     .action-btns {
         display: flex;
+        flex-wrap: wrap;
         gap: 10px;
         margin-top: 20px;
     }
     .btn-export {
         flex: 1;
+        min-width: 160px;
         background: #28a745;
         color: white;
         border: none;
@@ -100,6 +102,18 @@
     }
     .btn-export-draw:hover {
         background: #138496;
+    }
+    .btn-export-svg {
+        background: #fd7e14;
+    }
+    .btn-export-svg:hover {
+        background: #e36b09;
+    }
+    .btn-export-dxf {
+        background: #6f42c1;
+    }
+    .btn-export-dxf:hover {
+        background: #59339d;
     }
     #previewSvgContainer {
         width: 100%;
@@ -174,14 +188,6 @@
     th {
         background: #f8f9fa;
     }
-    .color-box {
-        display: inline-block;
-        width: 16px;
-        height: 16px;
-        border: 1px solid #ccc;
-        vertical-align: middle;
-        margin-right: 5px;
-    }
 
     @media print {
         body { margin: 0; padding: 0; background: #fff !important; }
@@ -192,17 +198,12 @@
 <body>
 
 <div id="main-ui">
-    <h1>色画用紙カットラインアプリ</h1>
+    <h1>カットラインアプリ</h1>
 
     <div class="container">
         <!-- 入力フォーム -->
         <div class="card">
             <h3>1. 仕様を入力</h3>
-            
-            <div class="form-group">
-                <label>お名前</label>
-                <input type="text" id="customerName" placeholder="例：山田 太郎">
-            </div>
 
             <!-- 形状の選択 -->
             <div class="form-group">
@@ -215,13 +216,6 @@
                     <option value="ellipse">楕円形</option>
                     <option value="cat">猫の顔</option>
                     <option value="star">星</option>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label>色画用紙の色 (16色)</label>
-                <select id="colorSelect">
-                    <!-- JavaScriptで生成 -->
                 </select>
             </div>
 
@@ -351,11 +345,11 @@
             <h3>2. プレビュー</h3>
             <div id="previewSvgContainer">
                 <svg id="previewSvg" width="100%" height="100%">
-                    <polygon id="previewPolygon" fill="#ccc" />
+                    <polygon id="previewPolygon" fill="none" />
                     <!-- 折筋用の内線（のりしろ多角形で使用） -->
                     <polygon id="previewPolygonInner" fill="none" stroke="#E4007F" stroke-width="2" style="display: none;" />
-                    <ellipse id="previewEllipse" fill="#ccc" style="display: none;" />
-                    <path id="previewCatPath" fill="#ccc" style="display: none;" />
+                    <ellipse id="previewEllipse" fill="none" style="display: none;" />
+                    <path id="previewCatPath" fill="none" style="display: none;" />
                 </svg>
             </div>
             <div id="previewDimensions" style="text-align:center; margin-top:10px; font-weight:bold; color:#555; font-size:13px;"></div>
@@ -365,8 +359,7 @@
     <!-- 一覧表リスト -->
     <div class="container" style="display: block;">
         <div id="orderDocument">
-            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 10px;">
-                <div style="font-size: 18px; font-weight: bold;"><span id="displayCustomerName"></span></div>
+            <div style="display: flex; justify-content: flex-end; align-items: flex-end; margin-bottom: 10px;">
                 <div id="displayCurrentDate" style="font-size: 14px; color: #555;"></div>
             </div>
             
@@ -376,7 +369,7 @@
                     <tr>
                         <th>No.</th>
                         <th>形状</th>
-                        <th>色</th>
+                        <th>仕様</th>
                         <th>寸法</th>
                         <th>枚数</th>
                         <th>操作</th>
@@ -391,31 +384,15 @@
         <div class="action-btns">
             <button class="btn-export" onclick="exportOrderPDF()">一覧表をPDF出力</button>
             <button class="btn-export btn-export-draw" onclick="exportDrawingPDF()">図面をPDF出力</button>
+            <button class="btn-export btn-export-svg" onclick="exportDrawingSVG()">図面をSVG出力</button>
+            <button class="btn-export btn-export-dxf" onclick="exportDrawingDXF()">図面をDXF出力</button>
         </div>
     </div>
 </div>
 
 <script>
-// 指定された16色＋線のみの定義
-const colors = [
-    { name: 'くろ', en: 'Black', hex: '#000000' },
-    { name: 'くらいはいいろ', en: 'Dark Gray', hex: '#555555' },
-    { name: 'はいいろ', en: 'Gray', hex: '#808080' },
-    { name: 'こいこげちゃ', en: 'Dark Brown', hex: '#4A2511' },
-    { name: 'あか', en: 'Red', hex: '#E60012' },
-    { name: 'しゅいろ', en: 'Vermilion', hex: '#EA5506' },
-    { name: 'こいもも', en: 'Dark Peach', hex: '#E4007F' },
-    { name: 'サーモン', en: 'Salmon', hex: '#FF9E8C' },
-    { name: 'あかむらさき', en: 'Red Purple', hex: '#A50055' },
-    { name: 'むらさき', en: 'Purple', hex: '#800080' },
-    { name: 'あお', en: 'Blue', hex: '#0054A6' },
-    { name: 'みずいろ', en: 'Light Blue', hex: '#00A0E9' },
-    { name: 'レモン', en: 'Lemon', hex: '#FFF100' },
-    { name: 'エメラルド', en: 'Emerald', hex: '#00A968' },
-    { name: 'オリーブ', en: 'Olive', hex: '#6B6F2D' },
-    { name: 'うすみずいろ', en: 'Pale Light Blue', hex: '#A0D8EF' },
-    { name: '線のみ', en: 'Line Only', hex: '#FFFFFF' }
-];
+// 線のみの固定仕様
+const LINE_ONLY_SPEC = { name: '線のみ', en: 'Line Only', hex: 'none' };
 
 // 猫型データ10種類
 const catsData = [
@@ -442,19 +419,6 @@ function getCurrentDateString() {
 
 window.onload = () => {
     document.getElementById('displayCurrentDate').textContent = getCurrentDateString();
-    document.getElementById('displayCustomerName').textContent = ' 様';
-    document.getElementById('customerName').addEventListener('input', (e) => {
-        let name = e.target.value.trim();
-        document.getElementById('displayCustomerName').textContent = name ? (name + ' 様') : ' 様';
-    });
-
-    const colorSelect = document.getElementById('colorSelect');
-    colors.forEach((c, index) => {
-        const option = document.createElement('option');
-        option.value = index;
-        option.textContent = c.name;
-        colorSelect.appendChild(option);
-    });
 
     const catGrid = document.getElementById('catGrid');
     catsData.forEach((cat, idx) => {
@@ -503,7 +467,7 @@ window.onload = () => {
     });
 
     document.querySelectorAll('input, select').forEach(el => {
-        if (el.id !== 'customerName' && el.id !== 'shapeSelect' && el.name !== 'poly_sizeType') {
+        if (el.id !== 'shapeSelect' && el.name !== 'poly_sizeType') {
             el.addEventListener('input', updatePreview);
             el.addEventListener('change', updatePreview);
         }
@@ -699,8 +663,6 @@ function getRoundedPolyline(vertices, radius) {
 
 function updatePreview() {
     const shape = document.getElementById('shapeSelect').value;
-    const colorIndex = document.getElementById('colorSelect').value;
-    const colorHex = colors[colorIndex].hex;
     const isRounded = document.querySelector('input[name="rounded"]:checked').value === 'yes';
 
     const svg = document.getElementById('previewSvg');
@@ -768,7 +730,7 @@ function updatePreview() {
         svg.setAttribute('viewBox', `${cat.bounds.xMin} ${cat.bounds.yMin} ${nativeW} ${nativeH}`);
         catPath.style.display = 'block';
         catPath.setAttribute('d', cat.path);
-        catPath.setAttribute('fill', colorHex);
+        catPath.setAttribute('fill', 'none');
         catPath.setAttribute('stroke', '#000000');
         catPath.setAttribute('stroke-width', '4');
         dimText.textContent = `寸法: タテ ${targetH}mm × ヨコ ${targetW}mm`;
@@ -811,14 +773,14 @@ function updatePreview() {
         }
 
         polygon.setAttribute('points', drawVertices.map(v => `${v.x},${v.y}`).join(' '));
-        polygon.setAttribute('fill', colorHex);
+        polygon.setAttribute('fill', 'none');
         polygon.setAttribute('stroke', '#000000');
-        polygon.setAttribute('stroke-width', (w+h)*0.003);
+        polygon.setAttribute('stroke-width', Math.max(0.5, (w+h)*0.004));
 
         if (shape === 'polygon_flap') {
             polygonInner.setAttribute('points', innerVertices.map(v => `${v.x},${v.y}`).join(' '));
             polygonInner.setAttribute('stroke', '#E4007F');
-            polygonInner.setAttribute('stroke-width', Math.max(1, (w+h)*0.003));
+            polygonInner.setAttribute('stroke-width', Math.max(1, (w+h)*0.004));
         }
 
     } else if (shape === 'ellipse') {
@@ -834,36 +796,35 @@ function updatePreview() {
         ellipse.setAttribute('cy', h / 2);
         ellipse.setAttribute('rx', w / 2);
         ellipse.setAttribute('ry', h / 2);
-        ellipse.setAttribute('fill', colorHex);
+        ellipse.setAttribute('fill', 'none');
         ellipse.setAttribute('stroke', '#000000');
-        ellipse.setAttribute('stroke-width', (w+h)*0.003);
+        ellipse.setAttribute('stroke-width', Math.max(0.5, (w+h)*0.004));
     }
 }
 
 function addItem() {
     const shape = document.getElementById('shapeSelect').value;
     const qty = parseInt(document.getElementById('quantity').value);
-    const colorObj = colors[document.getElementById('colorSelect').value];
     const isRounded = document.querySelector('input[name="rounded"]:checked').value === 'yes';
 
     if (isNaN(qty) || qty < 1) {
-        alert("枚数を入力してください。"); return;
+        showNotification("枚数を入力してください。"); return;
     }
 
     let totalQty = orderItems.reduce((sum, item) => sum + item.qty, 0) + qty;
     if (orderItems.length >= 10 || totalQty > 100) {
-        alert("10種類、総枚数が100枚を超える場合はお問合せフォームよりご連絡ください。");
+        showNotification("10種類、総枚数が100枚を超える場合はお問合せフォームよりご連絡ください。");
         return;
     }
 
-    let newItem = { color: colorObj, qty: qty, isEllipse: false, isPolygonFlap: false, isCat: false };
+    let newItem = { color: LINE_ONLY_SPEC, qty: qty, isEllipse: false, isPolygonFlap: false, isCat: false };
 
     if (shape === 'triangle') {
         const s1 = Math.max(0, parseFloat(document.getElementById('tri_side1').value) || 0);
         const s2 = Math.max(0, parseFloat(document.getElementById('tri_side2').value) || 0);
         const s3 = Math.max(0, parseFloat(document.getElementById('tri_side3').value) || 0);
         const dim = getTriangleDimensions(s1, s2, s3);
-        if (!dim) { alert("三角形を作ることができません。"); return; }
+        if (!dim) { showNotification("三角形を作ることができません。"); return; }
         
         newItem.shapeName = "三角形" + (isRounded ? " (角丸)" : "");
         newItem.sizeText = `辺1:${s1} × 辺2:${s2} × 辺3:${s3}mm`;
@@ -967,22 +928,31 @@ function addItem() {
         newItem.vertices = drawVertices;
     }
 
-    // -------------------------------------------------------------
-    // 追加: 寸法が10mm×10mm〜360mm×510mmの範囲に収まるかチェック
-    // -------------------------------------------------------------
-    // 計算上の誤差を考慮し、微小なマージンを設けて判定します
     if (newItem.actualW < 9.9 || newItem.actualH < 9.9) {
-        alert("仕上がり寸法が10㎜×10㎜に満たないため、一覧表に追加できません。");
+        showNotification("仕上がり寸法が10㎜×10㎜に満たないため、一覧表に追加できません。");
         return;
     }
     if (!((newItem.actualW <= 360.1 && newItem.actualH <= 510.1) || (newItem.actualW <= 510.1 && newItem.actualH <= 360.1))) {
-        alert("最大寸法（360㎜×510㎜）に収まらないため、一覧表に追加できません。");
+        showNotification("最大寸法（360㎜×510㎜）に収まらないため、一覧表に追加できません。");
         return;
     }
-    // -------------------------------------------------------------
 
     orderItems.push(newItem);
     renderTable();
+}
+
+function showNotification(msg) {
+    let toast = document.getElementById('appToast');
+    if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'appToast';
+        toast.style.cssText = 'position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#333; color:#fff; padding:12px 24px; border-radius:6px; font-size:14px; z-index:9999; box-shadow:0 4px 12px rgba(0,0,0,0.2); transition:opacity 0.3s;';
+        document.body.appendChild(toast);
+    }
+    toast.textContent = msg;
+    toast.style.opacity = '1';
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => { toast.style.opacity = '0'; }, 3000);
 }
 
 function removeItem(index) {
@@ -1002,7 +972,7 @@ function renderTable() {
         tr.innerHTML = `
             <td>${index + 1}</td>
             <td>${item.shapeName}</td>
-            <td><span class="color-box" style="background-color:${item.color.hex};"></span> ${item.color.name}</td>
+            <td>${item.color.name}</td>
             <td>${item.sizeText}</td>
             <td>${item.qty} 枚</td>
             <td><button onclick="removeItem(${index})" style="background:#dc3545; color:#fff; border:none; padding:6px 12px; font-size:12px; border-radius:4px; cursor:pointer;">削除</button></td>
@@ -1011,12 +981,30 @@ function renderTable() {
     });
 }
 
+// =========================================================================
+// 共通の図面レイアウト計算ヘルパー
+// =========================================================================
+function getDrawingLayoutMetrics() {
+    let totalW = 10; 
+    let maxH = 0;
+    orderItems.forEach(item => { if (item.actualH > maxH) maxH = item.actualH; });
+    if (orderItems.length > 0) {
+        totalW += orderItems.reduce((sum, item) => sum + item.actualW, 0);
+        totalW += (orderItems.length - 1) * 5; 
+    }
+    let headerH = 15;
+    let totalH = maxH + headerH + 10; 
+    return { totalW, maxH, headerH, totalH };
+}
+
+// =========================================================================
+// 1. 一覧表をPDF出力
+// =========================================================================
 async function exportOrderPDF() {
-    if (orderItems.length === 0) { alert("一覧表が空です。"); return; }
+    if (orderItems.length === 0) { showNotification("一覧表が空です。"); return; }
     
-    let name = document.getElementById('customerName').value.trim() || '名称未設定';
     let dateStr = getCurrentDateString();
-    let fileName = `${dateStr}・${name}様一覧表.pdf`;
+    let fileName = `${dateStr}・一覧表.pdf`;
 
     const element = document.getElementById('orderDocument');
     const originalShadow = element.style.boxShadow;
@@ -1038,23 +1026,16 @@ async function exportOrderPDF() {
     }
 }
 
+// =========================================================================
+// 2. 図面をPDF出力（線のみ）
+// =========================================================================
 async function exportDrawingPDF() {
-    if (orderItems.length === 0) { alert("一覧表が空です。"); return; }
+    if (orderItems.length === 0) { showNotification("一覧表が空です。"); return; }
     
-    let name = document.getElementById('customerName').value.trim() || '名称未設定';
     let dateStr = getCurrentDateString();
-    let fileName = `${dateStr}・${name}様図面.pdf`;
+    let fileName = `${dateStr}・図面.pdf`;
 
-    let totalW = 10; 
-    let maxH = 0;
-    orderItems.forEach(item => { if (item.actualH > maxH) maxH = item.actualH; });
-    if (orderItems.length > 0) {
-        totalW += orderItems.reduce((sum, item) => sum + item.actualW, 0);
-        totalW += (orderItems.length - 1) * 5; 
-    }
-    
-    let headerH = 15;
-    let totalH = maxH + headerH + 10; 
+    const { totalW, headerH, totalH } = getDrawingLayoutMetrics();
 
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({
@@ -1069,7 +1050,7 @@ async function exportDrawingPDF() {
     headerDiv.style.left = '-9999px';
     headerDiv.style.background = '#ffffff';
     headerDiv.style.display = 'flex';
-    headerDiv.style.justifyContent = 'space-between';
+    headerDiv.style.justifyContent = 'flex-end';
     headerDiv.style.alignItems = 'center';
     headerDiv.style.width = `${totalW}mm`; 
     headerDiv.style.height = `${headerH}mm`;
@@ -1077,17 +1058,11 @@ async function exportDrawingPDF() {
     headerDiv.style.boxSizing = 'border-box';
     headerDiv.style.fontFamily = '"Helvetica Neue", Arial, sans-serif';
     
-    const nameDiv = document.createElement('div');
-    nameDiv.style.fontSize = '24px';
-    nameDiv.style.fontWeight = 'bold';
-    nameDiv.textContent = `${name} 様`;
-    
     const dateDiv = document.createElement('div');
     dateDiv.style.fontSize = '16px';
     dateDiv.style.color = '#555';
     dateDiv.textContent = dateStr;
 
-    headerDiv.appendChild(nameDiv);
     headerDiv.appendChild(dateDiv);
     document.body.appendChild(headerDiv);
 
@@ -1105,14 +1080,13 @@ async function exportDrawingPDF() {
     let curY = headerH + 5; 
 
     orderItems.forEach(item => {
-        doc.setFillColor(item.color.hex);
-        
+        doc.setDrawColor('#000000');
+        doc.setLineWidth(0.25);
+
         if (item.isEllipse) {
-            doc.setDrawColor('#000000');
-            doc.setLineWidth(0.25);
             let rx = item.actualW / 2;
             let ry = item.actualH / 2;
-            doc.ellipse(curX + rx, curY + ry, rx, ry, 'FD');
+            doc.ellipse(curX + rx, curY + ry, rx, ry, 'S');
             
         } else if (item.isPolygonFlap) {
             let ptsOuter = item.outerVertices;
@@ -1127,9 +1101,7 @@ async function exportDrawingPDF() {
                 pathLinesOuter.push([ ptsOuter[i].x - ptsOuter[i-1].x, ptsOuter[i].y - ptsOuter[i-1].y ]);
             }
 
-            doc.setDrawColor('#000000');
-            doc.setLineWidth(0.25);
-            doc.lines(pathLinesOuter, startXOuter, startYOuter, [1, 1], 'FD', true);
+            doc.lines(pathLinesOuter, startXOuter, startYOuter, [1, 1], 'S', true);
 
             let startXInner = curX + (ptsInner[0].x - minX);
             let startYInner = curY + (ptsInner[0].y - minY);
@@ -1154,16 +1126,6 @@ async function exportDrawingPDF() {
             const tokens = cat.path.trim().split(/[\s,]+/);
             let lines = [];
             let i = 0;
-            let isWhite = (item.color.hex.toUpperCase() === '#FFFFFF');
-
-            doc.setFillColor(item.color.hex);
-            if (isWhite) {
-                doc.setDrawColor(200, 200, 200);
-                doc.setLineWidth(0.3);
-            } else {
-                doc.setDrawColor(item.color.hex);
-                doc.setLineWidth(0.1);
-            }
 
             while (i < tokens.length) {
                 let cmd = tokens[i];
@@ -1189,11 +1151,9 @@ async function exportDrawingPDF() {
             }
 
             doc.path(lines);
-            if (isWhite) { doc.fillStroke(); } else { doc.fill(); }
+            doc.stroke();
 
         } else {
-            doc.setDrawColor('#000000');
-            doc.setLineWidth(0.25);
             let pts = item.vertices;
             let minX = Math.min(...pts.map(v => v.x));
             let minY = Math.min(...pts.map(v => v.y));
@@ -1204,13 +1164,248 @@ async function exportDrawingPDF() {
             for(let i = 1; i < pts.length; i++) {
                 pathLines.push([ pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y ]);
             }
-            doc.lines(pathLines, startX, startY, [1, 1], 'FD', true);
+            doc.lines(pathLines, startX, startY, [1, 1], 'S', true);
         }
 
         curX += item.actualW + 5;
     });
 
     doc.save(fileName);
+}
+
+// =========================================================================
+// 3. 図面をSVG出力（線のみ・原寸mm単位）
+// =========================================================================
+function exportDrawingSVG() {
+    if (orderItems.length === 0) { showNotification("一覧表が空です。"); return; }
+
+    let dateStr = getCurrentDateString();
+    let fileName = `${dateStr}・図面.svg`;
+
+    const { totalW, headerH, totalH } = getDrawingLayoutMetrics();
+
+    let svgParts = [];
+    svgParts.push(`<?xml version="1.0" encoding="UTF-8"?>`);
+    svgParts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}mm" height="${totalH}mm" viewBox="0 0 ${totalW} ${totalH}">`);
+    svgParts.push(`  <g id="shapes" fill="none" stroke-linecap="round" stroke-linejoin="round">`);
+
+    let curX = 5;
+    let curY = headerH + 5;
+
+    orderItems.forEach((item, idx) => {
+        if (item.isEllipse) {
+            let rx = item.actualW / 2;
+            let ry = item.actualH / 2;
+            let cx = curX + rx;
+            let cy = curY + ry;
+            svgParts.push(`    <ellipse id="item_${idx+1}" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" stroke="#000000" stroke-width="0.25" />`);
+        } else if (item.isPolygonFlap) {
+            let ptsOuter = item.outerVertices;
+            let ptsInner = item.innerVertices;
+            let minX = Math.min(...ptsOuter.map(v => v.x));
+            let minY = Math.min(...ptsOuter.map(v => v.y));
+
+            let outerStr = ptsOuter.map(v => `${(curX + (v.x - minX)).toFixed(4)},${(curY + (v.y - minY)).toFixed(4)}`).join(' ');
+            let innerStr = ptsInner.map(v => `${(curX + (v.x - minX)).toFixed(4)},${(curY + (v.y - minY)).toFixed(4)}`).join(' ');
+
+            svgParts.push(`    <g id="item_${idx+1}">`);
+            svgParts.push(`      <polygon points="${outerStr}" stroke="#000000" stroke-width="0.25" />`);
+            svgParts.push(`      <polygon points="${innerStr}" stroke="#E4007F" stroke-width="0.3" />`);
+            svgParts.push(`    </g>`);
+        } else if (item.isCat) {
+            const cat = item.catData;
+            const bounds = cat.bounds;
+            const scaleX = item.actualW / (bounds.xMax - bounds.xMin);
+            const scaleY = item.actualH / (bounds.yMax - bounds.yMin);
+
+            const mapX = (x) => curX + (x - bounds.xMin) * scaleX;
+            const mapY = (y) => curY + (y - bounds.yMin) * scaleY;
+
+            const tokens = cat.path.trim().split(/[\s,]+/);
+            let dParts = [];
+            let i = 0;
+
+            while (i < tokens.length) {
+                let cmd = tokens[i];
+                if (cmd === 'M' || cmd === 'L') {
+                    dParts.push(`${cmd} ${mapX(parseFloat(tokens[i+1])).toFixed(4)} ${mapY(parseFloat(tokens[i+2])).toFixed(4)}`);
+                    i += 3;
+                } else if (cmd === 'C') {
+                    dParts.push(`C ${mapX(parseFloat(tokens[i+1])).toFixed(4)} ${mapY(parseFloat(tokens[i+2])).toFixed(4)}, ${mapX(parseFloat(tokens[i+3])).toFixed(4)} ${mapY(parseFloat(tokens[i+4])).toFixed(4)}, ${mapX(parseFloat(tokens[i+5])).toFixed(4)} ${mapY(parseFloat(tokens[i+6])).toFixed(4)}`);
+                    i += 7;
+                } else if (cmd === 'Z') {
+                    dParts.push('Z');
+                    i += 1;
+                } else {
+                    i++;
+                }
+            }
+            svgParts.push(`    <path id="item_${idx+1}" d="${dParts.join(' ')}" stroke="#000000" stroke-width="0.25" />`);
+        } else {
+            let pts = item.vertices;
+            let minX = Math.min(...pts.map(v => v.x));
+            let minY = Math.min(...pts.map(v => v.y));
+            let ptsStr = pts.map(v => `${(curX + (v.x - minX)).toFixed(4)},${(curY + (v.y - minY)).toFixed(4)}`).join(' ');
+            svgParts.push(`    <polygon id="item_${idx+1}" points="${ptsStr}" stroke="#000000" stroke-width="0.25" />`);
+        }
+
+        curX += item.actualW + 5;
+    });
+
+    svgParts.push(`  </g>`);
+    svgParts.push(`</svg>`);
+
+    downloadTextFile(svgParts.join('\n'), fileName, 'image/svg+xml;charset=utf-8');
+}
+
+// =========================================================================
+// 4. 図面をDXF出力（CAD・カッティングマシン用 R12形式 / Y軸上向き変換）
+// =========================================================================
+function exportDrawingDXF() {
+    if (orderItems.length === 0) { showNotification("一覧表が空です。"); return; }
+
+    let dateStr = getCurrentDateString();
+    let fileName = `${dateStr}・図面.dxf`;
+
+    const { headerH, totalH } = getDrawingLayoutMetrics();
+
+    // DXFは左下原点(Y軸上向き)が標準のため、SVG座標のYを反転するヘルパー
+    const toDxfY = (y) => totalH - y;
+
+    let dxf = [];
+    // HEADERセクション (ミリメートル単位指定 $INSUNITS = 4)
+    dxf.push("0", "SECTION", "2", "HEADER");
+    dxf.push("9", "$ACADVER", "1", "AC1009");
+    dxf.push("9", "$INSUNITS", "70", "4");
+    dxf.push("0", "ENDSEC");
+
+    // TABLESセクション (レイヤー定義: CUT=黒/白(7), CREASE=ピンク/マゼンタ(6))
+    dxf.push("0", "SECTION", "2", "TABLES");
+    dxf.push("0", "TABLE", "2", "LAYER", "70", "2");
+    dxf.push("0", "LAYER", "2", "CUT", "70", "0", "62", "7", "6", "CONTINUOUS");
+    dxf.push("0", "LAYER", "2", "CREASE", "70", "0", "62", "6", "6", "CONTINUOUS");
+    dxf.push("0", "ENDTAB");
+    dxf.push("0", "ENDSEC");
+
+    // ENTITIESセクション
+    dxf.push("0", "SECTION", "2", "ENTITIES");
+
+    function addDxfClosedPolyline(points, layerName) {
+        if (!points || points.length === 0) return;
+        dxf.push("0", "POLYLINE", "8", layerName, "66", "1", "70", "1");
+        points.forEach(p => {
+            dxf.push("0", "VERTEX", "8", layerName, "10", p.x.toFixed(4), "20", toDxfY(p.y).toFixed(4), "30", "0.0");
+        });
+        dxf.push("0", "SEQEND");
+    }
+
+    let curX = 5;
+    let curY = headerH + 5;
+
+    orderItems.forEach(item => {
+        if (item.isEllipse) {
+            // R12互換のため楕円を72分割の閉じたポリラインとして出力
+            let rx = item.actualW / 2;
+            let ry = item.actualH / 2;
+            let cx = curX + rx;
+            let cy = curY + ry;
+            let pts = [];
+            const segments = 72;
+            for (let i = 0; i < segments; i++) {
+                let theta = (2 * Math.PI * i) / segments;
+                pts.push({
+                    x: cx + rx * Math.cos(theta),
+                    y: cy + ry * Math.sin(theta)
+                });
+            }
+            addDxfClosedPolyline(pts, "CUT");
+
+        } else if (item.isPolygonFlap) {
+            let ptsOuter = item.outerVertices;
+            let ptsInner = item.innerVertices;
+            let minX = Math.min(...ptsOuter.map(v => v.x));
+            let minY = Math.min(...ptsOuter.map(v => v.y));
+
+            let mappedOuter = ptsOuter.map(v => ({ x: curX + (v.x - minX), y: curY + (v.y - minY) }));
+            let mappedInner = ptsInner.map(v => ({ x: curX + (v.x - minX), y: curY + (v.y - minY) }));
+
+            addDxfClosedPolyline(mappedOuter, "CUT");
+            addDxfClosedPolyline(mappedInner, "CREASE");
+
+        } else if (item.isCat) {
+            // 猫の輪郭パス（3次ベジェ曲線）を高精細ポリラインへサンプリング変換
+            const cat = item.catData;
+            const bounds = cat.bounds;
+            const scaleX = item.actualW / (bounds.xMax - bounds.xMin);
+            const scaleY = item.actualH / (bounds.yMax - bounds.yMin);
+
+            const mapX = (x) => curX + (x - bounds.xMin) * scaleX;
+            const mapY = (y) => curY + (y - bounds.yMin) * scaleY;
+
+            const tokens = cat.path.trim().split(/[\s,]+/);
+            let pts = [];
+            let lastPt = { x: 0, y: 0 };
+            let i = 0;
+
+            while (i < tokens.length) {
+                let cmd = tokens[i];
+                if (cmd === 'M') {
+                    lastPt = { x: mapX(parseFloat(tokens[i+1])), y: mapY(parseFloat(tokens[i+2])) };
+                    pts.push(lastPt);
+                    i += 3;
+                } else if (cmd === 'L') {
+                    lastPt = { x: mapX(parseFloat(tokens[i+1])), y: mapY(parseFloat(tokens[i+2])) };
+                    pts.push(lastPt);
+                    i += 3;
+                } else if (cmd === 'C') {
+                    let p0 = lastPt;
+                    let p1 = { x: mapX(parseFloat(tokens[i+1])), y: mapY(parseFloat(tokens[i+2])) };
+                    let p2 = { x: mapX(parseFloat(tokens[i+3])), y: mapY(parseFloat(tokens[i+4])) };
+                    let p3 = { x: mapX(parseFloat(tokens[i+5])), y: mapY(parseFloat(tokens[i+6])) };
+                    const steps = 16;
+                    for (let s = 1; s <= steps; s++) {
+                        let t = s / steps;
+                        let mt = 1 - t;
+                        let bx = mt*mt*mt*p0.x + 3*mt*mt*t*p1.x + 3*mt*t*t*p2.x + t*t*t*p3.x;
+                        let by = mt*mt*mt*p0.y + 3*mt*mt*t*p1.y + 3*mt*t*t*p2.y + t*t*t*p3.y;
+                        pts.push({ x: bx, y: by });
+                    }
+                    lastPt = p3;
+                    i += 7;
+                } else if (cmd === 'Z') {
+                    i += 1;
+                } else {
+                    i++;
+                }
+            }
+            addDxfClosedPolyline(pts, "CUT");
+
+        } else {
+            let pts = item.vertices;
+            let minX = Math.min(...pts.map(v => v.x));
+            let minY = Math.min(...pts.map(v => v.y));
+            let mapped = pts.map(v => ({ x: curX + (v.x - minX), y: curY + (v.y - minY) }));
+            addDxfClosedPolyline(mapped, "CUT");
+        }
+
+        curX += item.actualW + 5;
+    });
+
+    dxf.push("0", "ENDSEC", "0", "EOF");
+
+    downloadTextFile(dxf.join('\r\n'), fileName, 'application/dxf');
+}
+
+function downloadTextFile(content, fileName, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
 }
 </script>
 </body>
